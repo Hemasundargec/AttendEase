@@ -4,8 +4,8 @@ import Field, { describedBy } from '../components/Field.jsx'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import { api } from '../lib/api.js'
 
-const DAYS = [[1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday'], [7, 'Sunday']]
-const emptyDays = () => Object.fromEntries(DAYS.map(([n]) => [String(n), []]))
+const DAYS = [[1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'], [5, 'Friday'], [6, 'Saturday']]
+const emptyDays = () => ({ ...Object.fromEntries(DAYS.map(([n]) => [String(n), []])), 7: [] }) // Sunday is a holiday: never shown, always empty
 
 export default function Timetable() {
   const [data, setData] = useState(null)         // { semester, subjects }

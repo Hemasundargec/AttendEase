@@ -6,6 +6,7 @@ import ProgressBar from '../components/ProgressBar.jsx'
 import Disclaimer from '../components/Disclaimer.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useApi } from '../hooks.js'
+import PendingBanner from '../components/PendingBanner.jsx'
 import { fmtPercent } from '../lib/format.js'
 
 const TODAY_TEXT = {
@@ -24,6 +25,7 @@ export default function Dashboard() {
     <div className="container section">
       <Seo path="/dashboard" />
       <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)' }}>Hello, {user.name.split(' ')[0]}</h1>
+      <PendingBanner link />
       <p>{user.roll ?? user.rollNumber} &middot; {user.branch} &middot; Year {user.year}, Semester {user.semester} &middot; {user.regulation}</p>
 
       {loading && <p role="status">Loading your attendance...</p>}

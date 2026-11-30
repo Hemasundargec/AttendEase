@@ -12,6 +12,7 @@ import { validateTodo } from '../validators/todo.js'
 import { validateMySubject, autoCode, validateTimetable } from '../validators/mySubject.js'
 import { DuplicateSubjectError } from '../repos/errors.js'
 import { buildSheet } from '../lib/sheet.js'
+import { dayStatus, isSundayDate } from '../lib/dayStatus.js'
 import { buildWorkbook } from '../lib/sheetXlsx.js'
 
 // Every route here is student-only. The student is ALWAYS the logged-in user (req.user);
@@ -47,6 +48,22 @@ export function studentRoutes({ users, subjects, attendance, todos, timetable, m
   })
 
   // Entries for one date, merged with the subject list so "not entered yet" is distinct from "0 classes".
+  // What the student still has to mark for today (India date). Sundays are holidays: never pending.
+  router.get('/attendance/today', async (req, res) => {
+    const date = today()
+    const sunday = isSundayDate(date)
+    const list = await mySubjects(req)
+    const entries = await attendance.forDate(req.user.id, req.user.semester, date)
+    const table = timetable ? await timetable.get(req.user.id, req.user.semester) : null
+    const st = dayStatus({ subjects: list, table, date, entries })
+    res.json({
+      date, weekday: weekdayName(date), sunday, hasSubjects: st.hasSubjects, hasTimetable: st.hasTimetable,
+      required: st.required, entered: st.entered, missing: st.missing, complete: st.complete,
+      noClassesToday: st.hasSubjects && st.required === 0 && !sunday,
+      pending: !sunday && st.required > 0 && !st.complete,
+    })
+  })
+
   router.get('/attendance/day/:date', async (req, res) => {
     const problem = validateDateParam(req.params.date, { today: today(), maxBackdateDays: policy.maxBackdateDays })
     // Reading a past date is always allowed even beyond the edit window; only malformed/future is refused.
@@ -59,7 +76,7 @@ export function studentRoutes({ users, subjects, attendance, todos, timetable, m
     const known = new Set(list.map((x) => x.id))
     const periods = ((table && table[String(dow)]) || []).filter((id) => known.has(id))
     res.json({
-      date: req.params.date, weekday: weekdayName(req.params.date), editable: !problem, periods,
+      date: req.params.date, weekday: weekdayName(req.params.date), editable: !problem && !isSundayDate(req.params.date), holiday: isSundayDate(req.params.date), periods,
       subjects: list.map((s) => {
         const e = byId.get(s.id)
         return { id: s.id, code: s.code, name: s.name, entered: Boolean(e), conducted: e ? e.conducted : null, attended: e ? e.attended : null }
@@ -70,6 +87,7 @@ export function studentRoutes({ users, subjects, attendance, todos, timetable, m
   router.put('/attendance/day/:date', async (req, res) => {
     const problem = validateDateParam(req.params.date, { today: today(), maxBackdateDays: policy.maxBackdateDays })
     if (problem) return res.status(400).json({ message: problem })
+    if (isSundayDate(req.params.date)) return res.status(400).json({ message: 'Sunday is a holiday. There is no attendance to mark on Sundays.' })
     const list = await mySubjects(req)
     if (list.length === 0) return res.status(400).json({ message: 'No subjects are set up for your semester yet.' })
     // Periods the student scheduled for this weekday; null means no timetable for that day (then only the basic rules apply).
@@ -267,7 +285,7 @@ export function studentRoutes({ users, subjects, attendance, todos, timetable, m
     res.json({
       enabled: Boolean(u.remindersEnabled && u.emailVerified), email: mask(u.email), emailVerified: Boolean(u.emailVerified),
       pendingEmail: mask(u.pendingEmail), schedule: reminderConfig.slots.map((x) => x.id), skipsSundays: reminderConfig.skipWeekdays.includes(0),
-      emailDelivery: mailer?.mode === 'resend' ? 'configured' : 'not_configured',
+      emailDelivery: mailer && mailer.mode !== 'log' ? 'configured' : 'not_configured',
     })
   })
 

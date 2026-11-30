@@ -5,6 +5,7 @@ import Disclaimer from '../components/Disclaimer.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { api } from '../lib/api.js'
 import { todayIndia, shiftDate } from '../lib/format.js'
+import PendingBanner from '../components/PendingBanner.jsx'
 
 const MAX_BACK_DAYS = 180
 const isCount = (v) => /^\d{1,2}$/.test(v) && Number(v) <= 20
@@ -21,6 +22,7 @@ export default function MarkAttendance() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(null) // { kind: 'ok' | 'err', text }
   const [mode, setMode] = useState('ticks')   // 'ticks' (timetable) or 'numbers'
+  const [saves, setSaves] = useState(0)        // bumps after each save so the banner refreshes
   const [ticks, setTicks] = useState([])      // one { held, att } per timetable period of this weekday
 
   useEffect(() => {
@@ -89,7 +91,7 @@ export default function MarkAttendance() {
     setBusy(true)
     const res = await api(`/api/student/attendance/day/${date}`, { method: 'PUT', body: { entries: [...per.values()] } })
     setBusy(false)
-    if (res.ok) { setNotice({ kind: 'ok', text: `Saved ${date}: attended ${tickTotals.attended} of ${tickTotals.conducted} classes.` }); return }
+    if (res.ok) { setSaves((n) => n + 1); setNotice({ kind: 'ok', text: `Saved ${date}: attended ${tickTotals.attended} of ${tickTotals.conducted} classes.` }); return }
     setNotice({ kind: 'err', text: res.data.message || 'Could not save. Please try again.' })
   }
 
@@ -119,7 +121,7 @@ export default function MarkAttendance() {
     setBusy(true)
     const res = await api(`/api/student/attendance/day/${date}`, { method: 'PUT', body: { entries } })
     setBusy(false)
-    if (res.ok) { setNotice({ kind: 'ok', text: `Saved ${entries.length} subject${entries.length === 1 ? '' : 's'} for ${date}.` }); return }
+    if (res.ok) { setSaves((n) => n + 1); setNotice({ kind: 'ok', text: `Saved ${entries.length} subject${entries.length === 1 ? '' : 's'} for ${date}.` }); return }
     if (res.data.rowErrors) setErrors(res.data.rowErrors)
     setNotice({ kind: 'err', text: res.data.message || 'Could not save. Please try again.' })
   }
@@ -129,6 +131,8 @@ export default function MarkAttendance() {
       <Seo path="/attendance/mark" />
       <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)' }}>Mark attendance</h1>
 
+      <PendingBanner refreshKey={saves} onPick={setDate} />
+
       <section className="card stack" aria-label="Day details">
         <p><strong>{user.name}</strong> &middot; {user.rollNumber}</p>
         <div className="field" style={{ maxWidth: 260 }}>
@@ -137,24 +141,25 @@ export default function MarkAttendance() {
             onChange={(e) => e.target.value && setDate(e.target.value)} />
         </div>
         {day && <p>{day.weekday}</p>}
+        {day && day.holiday && <p className="status" role="status">Sunday is a holiday. There is nothing to mark today, and no reminders are sent.</p>}
         <p className="daily-total" aria-live="polite">Daily total: <strong>{shown.attended} / {shown.conducted}</strong></p>
       </section>
 
       {loading && <p role="status">Loading subjects...</p>}
       {loadError && <p className="status err" role="alert">{loadError}</p>}
 
-      {day && day.subjects.length === 0 && (
+      {day && !day.holiday && day.subjects.length === 0 && (
         <p className="card">You have no subjects yet. <Link to="/timetable">Add your subjects and timetable</Link> first, then come back to tick your classes.</p>
       )}
 
-      {day && day.subjects.length > 0 && (
+      {day && !day.holiday && day.subjects.length > 0 && (
         <p className="row">
           {periods.length > 0 && <button type="button" className="btn btn-quiet small-btn" style={{ color: 'var(--platinum)', borderColor: 'var(--platinum)' }} onClick={() => setMode(mode === 'ticks' ? 'numbers' : 'ticks')}>{mode === 'ticks' ? 'Enter numbers instead' : 'Use my timetable ticks'}</button>}
           <Link to="/timetable" className="small">Edit subjects and timetable</Link>
         </p>
       )}
 
-      {day && day.subjects.length > 0 && mode === 'ticks' && (
+      {day && !day.holiday && day.subjects.length > 0 && mode === 'ticks' && (
         <section aria-label={`Classes on ${day.weekday}`}>
           <p className="small">For each class on your {day.weekday} timetable, tick <strong>Class happened</strong>, and tick <strong>I attended</strong> if you were there. Untick Class happened if it was cancelled or a holiday.</p>
           <ol className="subject-list">
@@ -181,14 +186,14 @@ export default function MarkAttendance() {
         </section>
       )}
 
-      {day && day.subjects.length > 0 && periods.length === 0 && (
+      {day && !day.holiday && day.subjects.length > 0 && periods.length === 0 && (
         <p className="card small">You have no timetable set for {day.weekday}. Enter numbers below, or <Link to="/timetable">set your timetable</Link> to tick classes instead.</p>
       )}
 
-      {day && day.subjects.length > 0 && mode === 'numbers' && (
+      {day && !day.holiday && day.subjects.length > 0 && mode === 'numbers' && (
         <form onSubmit={onSubmit} noValidate>
           <ul className="subject-list">
-            {day.subjects.map((s) => {
+            {day.subjects.filter((s) => !periods.length || periods.includes(s.id)).map((s) => {
               const err = errors[s.id] || liveError(s.id)
               return (
                 <li key={s.id} className="card subject-row">

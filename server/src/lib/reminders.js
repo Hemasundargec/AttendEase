@@ -31,17 +31,18 @@ export function needsReminder({ subjectCount, enteredCount }) {
   return { remind: true, reason: enteredCount === 0 ? 'not_entered' : 'partial' }
 }
 
-export function buildReminder({ name, state, entered, subjectCount, slot, unsubscribeUrl }) {
+export function buildReminder({ name, state, entered, subjectCount, slot, unsubscribeUrl, date = '', openUrl = '' }) {
   const first = String(name).split(' ')[0]
+  const nice = date ? (() => { const [y, m, d] = date.split('-'); const wd = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(`${date}T00:00:00Z`).getUTCDay()]; return `${wd} ${d}/${m}/${y}` })() : 'today'
   const what = state === 'partial'
-    ? `You have entered ${entered} of ${subjectCount} subjects for today.`
-    : "You haven't entered today's attendance yet."
+    ? `You have entered ${entered} of ${subjectCount} classes' subjects for ${nice}.`
+    : `You haven't marked your attendance for ${nice} yet.`
   return {
-    subject: 'AttendEase reminder: enter today\'s attendance',
+    subject: `AttendEase reminder: mark your attendance for ${nice}`,
     text: [
       `Hi ${first},`, '', what,
-      'It takes under a minute: open AttendEase, choose Mark attendance, and save. If there were no classes today, enter 0 and 0 (or use "No classes today").',
-      '', `(Reminder sent at ${slot} India time. You will not get more once today's entry is complete.)`, '',
+      openUrl ? `It takes under a minute. Open ${openUrl} and tick your classes. If there were no classes today, save with nothing ticked.` : 'It takes under a minute: open AttendEase, choose Mark, tick your classes and save. If there were no classes today, save with nothing ticked.',
+      '', `(Reminder sent at ${slot} India time. You will not get more once today is marked. No reminders are sent on Sundays.)`, '',
       unsubscribeUrl ? `Turn reminders off: ${unsubscribeUrl}` : 'You can turn reminders off any time in Profile.',
       '', 'AttendEase is an independent student tool, not an official college record.',
     ].join('\n'),

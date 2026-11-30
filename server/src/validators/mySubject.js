@@ -26,6 +26,7 @@ export function validateTimetable(body, allowedIds, { maxPerDay = 10 } = {}) {
   const clean = {}
   for (let d = 1; d <= 7; d++) {
     const list = days[String(d)] ?? []
+    if (d === 7 && list.length > 0) return { ok: false, message: 'Sunday is a holiday. Classes can only be set Monday to Saturday.' }
     if (!Array.isArray(list)) return { ok: false, message: 'Each day must be a list of subjects.' }
     if (list.length > maxPerDay) return { ok: false, message: `A day can have at most ${maxPerDay} periods.` }
     if (!list.every((id) => typeof id === 'string' && allowed.has(id))) return { ok: false, message: 'The timetable can only use your own subjects for this semester.' }

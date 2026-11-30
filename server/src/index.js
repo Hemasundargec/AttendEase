@@ -86,8 +86,14 @@ if (process.env.MONGODB_URI) {
   console.warn(`MONGODB_URI not set: development mode, signups are written to ${file}`)
 }
 
-const mailer = createMailer({ apiKey: process.env.RESEND_API_KEY || '', from: process.env.MAIL_FROM || '' })
-console.log(mailer.mode === 'resend' ? 'Email: Resend configured.' : 'Email: no provider configured. Verification codes and reminders are printed to this log, not sent.')
+const mailer = createMailer({
+  apiKey: process.env.RESEND_API_KEY || '',
+  from: process.env.MAIL_FROM || '',
+  smtp: { host: process.env.SMTP_HOST, port: process.env.SMTP_PORT, user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+})
+console.log(mailer.mode === 'log'
+  ? 'Email: NOT configured. Verification codes and reminders are printed to this log, not sent. See server/.env.example ("EMAIL SENDER").'
+  : `Email: ${mailer.mode} configured, sending as ${mailer.from}.`)
 
 const app = createApp({
   mailer,
@@ -111,6 +117,6 @@ app.listen(port, () => console.log(`AttendEase server listening on port ${port} 
 // Reminders run on the server, so they work with every browser closed. Safe with several server copies:
 // the database lets only one of them claim each student's slot.
 if (process.env.REMINDERS_SCHEDULER !== 'off') {
-  startReminderScheduler({ users, subjects, attendance, logs: reminderLogs, mailer, jwtSecret, siteUrl: process.env.SITE_URL || '' })
+  startReminderScheduler({ users, subjects, attendance, timetable, logs: reminderLogs, mailer, jwtSecret, siteUrl: process.env.SITE_URL || '' })
   console.log('Reminder scheduler running (checks every minute, India time).')
 }

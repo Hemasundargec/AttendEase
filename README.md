@@ -142,3 +142,22 @@ then restart `npm run dev:server` and `npm run dev:client`. If `git pull` says y
 Without `MONGODB_URI`, accounts and attendance are saved to `server/data/dev-db.json` (never committed), so restarting the server no longer deletes accounts. To start clean, stop the server and delete that file. `DEV_PERSIST=off` goes back to memory-only. This is for development; use MongoDB (see DEPLOY.md) for real students.
 
 **"Could not log in" checklist:** (1) both `npm run dev:server` and `npm run dev:client` are running; (2) open http://localhost:5173; (3) `http://localhost:4000/api/health` shows `"build":"v0.5"`; (4) after 10 wrong passwords for one roll number, wait 15 minutes (other students are not affected).
+
+## Email reminders: where to put YOUR sender email
+
+Reminders go out at **5:00 PM, 8:00 PM and 10:00 PM India time**, only to students who have not yet marked that day, and **never on Sundays**. Sundays are also removed from the timetable and the Mark attendance page. Students who log in with attendance still missing see a banner such as "Please mark your attendance for today, Monday 30/11/2026".
+
+To switch sending on, open `server/.env` (copy it from `server/.env.example`; this file is never committed to GitHub) and fill in the **EMAIL SENDER** block:
+
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=yourname@gmail.com          # the mail id that sends the reminders
+SMTP_PASS=abcdefghijklmnop            # a 16-letter Gmail App Password, NOT your normal password
+MAIL_FROM=AttendEase <yourname@gmail.com>
+SITE_URL=https://your-site-address    # used for the link inside the email
+```
+
+Get the App Password at https://myaccount.google.com/apppasswords (2-Step Verification must be on). Restart the server; the Reminders card in the student's profile stops saying "not set up". On a host such as Render, add the same names as environment variables instead. Never paste the password into a file that goes to GitHub.
+Gmail allows about 500 emails per day; for a whole college use a service such as Resend (`RESEND_API_KEY`).
+Free hosts that go to sleep will miss the 5/8/10 PM checks, so use a host that stays awake.

@@ -7,8 +7,8 @@ import { createMemoryAttendanceRepo } from '../src/repos/memoryAttendanceRepo.js
 import { hashPassword } from '../src/auth/password.js'
 
 process.env.BCRYPT_COST = '4'
-const NOW = new Date('2026-10-25T05:00:00Z') // 10:30 on Sunday 25 Oct 2026 in India
-const TODAY = '2026-10-25'
+const NOW = new Date('2026-10-26T05:00:00Z') // 10:30 on Monday 26 Oct 2026 in India (Sundays are holidays: no entries)
+const TODAY = '2026-10-26'
 
 async function withServer(fn) {
   const users = createMemoryUserRepo(), subjects = createMemorySubjectRepo(), attendance = createMemoryAttendanceRepo()
@@ -57,7 +57,7 @@ test('save, reload and correct a day without creating duplicates', async () => {
     assert.equal(await attendance.countAll(), 2)
 
     const day = await (await call(`/api/student/attendance/day/${TODAY}`, { cookie })).json()
-    assert.equal(day.weekday, 'Sunday')
+    assert.equal(day.weekday, 'Monday')
     assert.deepEqual(day.subjects.map((s) => [s.code, s.entered, s.conducted, s.attended]), [['MA1', true, 2, 2], ['PH1', true, 2, 1]])
 
     await put(call, cookie, TODAY, [{ subjectId: p.id, conducted: 3, attended: 3 }]) // correction
@@ -113,16 +113,16 @@ test('server rejects unknown subjects, other branches\' subjects, duplicates and
   })
 })
 
-test('dates: future, impossible and too-old dates are refused; yesterday is fine', async () => {
+test('dates: future, impossible and too-old dates are refused; a recent past day is fine', async () => {
   await withServer(async ({ call, reg, addSubject }) => {
     const m = await addSubject({ code: 'MA1' })
     const cookie = await reg('23A91A0501')
     const row = [{ subjectId: m.id, conducted: 1, attended: 1 }]
-    assert.equal((await put(call, cookie, '2026-10-26', row)).status, 400)  // tomorrow
+    assert.equal((await put(call, cookie, '2026-10-27', row)).status, 400)  // tomorrow
     assert.equal((await put(call, cookie, '2026-02-30', row)).status, 400)  // not a date
     assert.equal((await put(call, cookie, 'banana', row)).status, 400)
     assert.equal((await put(call, cookie, '2026-04-01', row)).status, 400)  // > 180 days back
-    assert.equal((await put(call, cookie, '2026-10-24', row)).status, 200)  // yesterday
+    assert.equal((await put(call, cookie, '2026-10-24', row)).status, 200)  // Saturday, two days ago
     assert.equal((await call('/api/student/attendance/day/2026-10-30', { cookie })).status, 400) // cannot even open the future
   })
 })

@@ -64,8 +64,8 @@ test('5 PM: reminds students with nothing entered, wording matches the situation
   const r = await w.run(FRI_5PM)
   assert.equal(r.slot, '17:00'); assert.equal(r.sent, 2); assert.equal(r.skippedComplete, 2)
   const bySubject = Object.fromEntries(w.outbox.map((m) => [m.to, m.text]))
-  assert.match(bySubject['s1@example.com'], /haven't entered today's attendance/)
-  assert.match(bySubject['s2@example.com'], /entered 1 of 2 subjects/)
+  assert.match(bySubject['s1@example.com'], /haven't marked your attendance for Friday \d\d\/\d\d\/\d{4} yet/)
+  assert.match(bySubject['s2@example.com'], /entered 1 of 2 classes' subjects for Friday/)
   assert.equal(bySubject['s3@example.com'], undefined); assert.equal(bySubject['s4@example.com'], undefined)
 })
 
