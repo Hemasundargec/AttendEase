@@ -16,6 +16,8 @@ export default function TrendChart({ points, safePercent }) {
   return (
     <figure className="chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
+        {/* Own light background: the dark chart text stays readable even if a browser darkens the page. */}
+        <rect x="0" y="0" width={W} height={H} rx="10" fill="#e5e4e2" />
         {[0, 25, 50, 75, 100].map((g) => (
           <g key={g}>
             <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="#3e2b1d" strokeOpacity="0.15" />

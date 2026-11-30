@@ -14,6 +14,7 @@
   --lavender: #e6e0f0;
   --danger-on-light: #8c1d2f;
   --radius: 16px;
+  color-scheme: only light;
   --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-head: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
 }
