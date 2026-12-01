@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import mongoose from 'mongoose'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -106,6 +107,7 @@ console.log(mailer.mode === 'log'
   : `Email: ${mailer.mode} configured, sending as ${mailer.from}.`)
 
 const app = createApp({
+  dbReady: process.env.MONGODB_URI ? () => mongoose.connection.readyState === 1 : null,
   mailer,
   storage,
   users,

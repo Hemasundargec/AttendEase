@@ -187,3 +187,15 @@ test('pausing the scheduler stops sending; resuming allows it', async () => {
   assert.equal((await adm('/api/admin/stats')).data.schedulerPaused, false)
   sch.stop(); w.close()
 })
+
+test('health reports the database state; API answers 503 while it is down, health stays reachable', async () => {
+  let up = true
+  const app = createApp({ storage: { kind: 'mongodb' }, formSecret: 's', users: createMemoryUserRepo(), jwtSecret: SECRET, dbReady: () => up })
+  const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}`
+  let r = await fetch(`${base}/api/health`); assert.equal(r.status, 200); assert.equal((await r.json()).db, 'up')
+  up = false
+  r = await fetch(`${base}/api/health`); assert.equal(r.status, 503); assert.equal((await r.json()).db, 'down')
+  assert.equal((await fetch(`${base}/api/auth/me`)).status, 503)
+  up = true; assert.equal((await fetch(`${base}/api/auth/me`)).status, 401)
+  server.closeAllConnections?.(); server.close()
+})

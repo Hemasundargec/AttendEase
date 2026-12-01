@@ -264,7 +264,14 @@ test('unsubscribe link turns reminders off for that student only; bad links chan
     assert.equal((await call('/api/reminders/unsubscribe?token=junk')).status, 400)
     assert.equal((await call('/api/reminders/unsubscribe')).status, 400)
     assert.equal((await users.findByRoll('SRGEC', '23A91A0501')).remindersEnabled, true)
-    const ok = await call(`/api/reminders/unsubscribe?token=${encodeURIComponent(unsubscribeToken(SECRET, ua.id))}`)
+    const tok = unsubscribeToken(SECRET, ua.id)
+    const ask = await call(`/api/reminders/unsubscribe?token=${encodeURIComponent(tok)}`)  // what an email scanner or a click does
+    assert.equal(ask.status, 200); assert.match(await ask.text(), /Turn off reminder emails\?/)
+    assert.equal((await users.findByRoll('SRGEC', '23A91A0501')).remindersEnabled, true)    // a GET changes nothing
+    const post = (token) => fetch(`${ask.url.split('/api')[0]}/api/reminders/unsubscribe`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `token=${encodeURIComponent(token)}` })
+    assert.equal((await post('junk')).status, 400)
+    assert.equal((await users.findByRoll('SRGEC', '23A91A0501')).remindersEnabled, true)
+    const ok = await post(tok)
     assert.equal(ok.status, 200); assert.match(await ok.text(), /Reminders turned off/)
     assert.equal((await users.findByRoll('SRGEC', '23A91A0501')).remindersEnabled, false)
     assert.equal((await users.findByRoll('SRGEC', '23A91A0502')).remindersEnabled, true)

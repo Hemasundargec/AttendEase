@@ -26,7 +26,7 @@ test('serves built pages, real 404 status for unknown paths, robots and sitemap'
     assert.match(html, /Page not found/)
     assert.match(html, /noindex/)
 
-    for (const route of ['/dashboard', '/attendance', '/attendance/mark', '/attendance/predict', '/statistics', '/todos', '/profile', '/admin', '/login', '/register']) {
+    for (const route of ['/dashboard', '/attendance', '/attendance/mark', '/attendance/predict', '/statistics', '/todos', '/profile', '/admin', '/admin/students', '/admin/emails', '/login', '/register']) {
       assert.equal((await fetch(`${base}${route}`)).status, 200, `${route} must load on refresh`)
     }
     assert.equal((await fetch(`${base}/attendance/nope`)).status, 404)

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import Seo from '../components/Seo.jsx'
-import Field from '../components/Field.jsx'
-import { api } from '../lib/api.js'
+import Field from '../../components/Field.jsx'
+import { api } from '../../lib/api.js'
 
 const EMPTY = { code: '', name: '', college: '', regulation: '', branch: '', year: '', semester: '' }
 
-export default function Admin() {
+export default function AdminSubjects() {
   const [overview, setOverview] = useState({ loading: true, error: '', data: null })
   const [options, setOptions] = useState(null)
   const [subjects, setSubjects] = useState([])
@@ -50,9 +49,8 @@ export default function Admin() {
   const o = overview.data
 
   return (
-    <div className="container section">
-      <Seo path="/admin" />
-      <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)' }}>Admin</h1>
+    <div>
+      <h1 className="admin-h1">Subjects</h1>
       {overview.loading && <p role="status">Loading...</p>}
       {overview.error && <p className="status err" role="alert">{overview.error}</p>}
       {o && (

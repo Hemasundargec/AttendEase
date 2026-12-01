@@ -161,3 +161,6 @@ SITE_URL=https://your-site-address    # used for the link inside the email
 Get the App Password at https://myaccount.google.com/apppasswords (2-Step Verification must be on). Restart the server; the Reminders card in the student's profile stops saying "not set up". On a host such as Render, add the same names as environment variables instead. Never paste the password into a file that goes to GitHub.
 Gmail allows about 500 emails per day; for a whole college use a service such as Resend (`RESEND_API_KEY`).
 Free hosts that go to sleep will miss the 5/8/10 PM checks, so use a host that stays awake.
+
+## Admin dashboard
+Log in as an administrator and open **Admin**: Overview (live statistics and charts), Students (search, filters, pagination, profile, activate / disable / suspend), Attendance (below-75, condonation, detention-risk and close-to-risk lists, CSV export), Emails (delivery log, SMTP check, test email, retry failed, pause reminders), Subjects, and the append-only Activity log. All numbers come from the database. Create the first admin with `node scripts/create-admin.js` (see DEPLOY.md). Backups: BACKUP.md.

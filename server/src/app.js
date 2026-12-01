@@ -26,6 +26,7 @@ export function createApp({
   todos,
   timetable,
   reminderLogs = null,
+  dbReady = null,
   audit = null,
   settings = null,
   adminLimit,
@@ -87,7 +88,13 @@ export function createApp({
   app.use('/api', sameOriginGuard(allowedOrigins, { isProduction }))
 
   // ---- API ---------------------------------------------------------------------------
-  app.get('/api/health', (_req, res) => res.json({ status: 'ok', storage: storage?.kind ?? 'none', build: 'v0.5' }))
+  // Health: 200 while the database is reachable, 503 when it is not, so a host or uptime monitor can alert and restart.
+  app.get('/api/health', (_req, res) => {
+    const db = dbReady ? (dbReady() ? 'up' : 'down') : 'n/a'
+    res.status(db === 'down' ? 503 : 200).json({ status: db === 'down' ? 'degraded' : 'ok', db, storage: storage?.kind ?? 'none', build: 'v0.6', time: new Date().toISOString() })
+  })
+  // While MongoDB is disconnected, answer quickly and honestly instead of letting requests hang.
+  if (dbReady) app.use('/api', (req, res, next) => (req.path === '/health' || dbReady() ? next() : res.status(503).json({ message: 'The service is temporarily unavailable. Please try again in a moment.' })))
 
   app.get('/api/form-token', (_req, res) => {
     res.set('Cache-Control', 'no-store')
@@ -147,12 +154,22 @@ export function createApp({
 
   // One-click unsubscribe from the link in a reminder email. The signed token proves which student it is.
   if (users) {
-    app.get('/api/reminders/unsubscribe', async (req, res) => {
-      const userId = readUnsubscribeToken(jwtSecret, String(req.query.token || ''))
-      const page = (title, body) => res.status(userId ? 200 : 400).type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font-family:system-ui,sans-serif;background:#6F4E37;color:#E5E4E2;padding:32px;max-width:560px;margin:auto"><h1>${title}</h1><p>${body}</p><p><a style="color:#E6E0F0" href="/">Back to AttendEase</a></p>`)
-      if (!userId) return page('Link not valid', 'This unsubscribe link is invalid or has expired. You can turn reminders off in Profile after logging in.')
+    const unsubPage = (res, status, title, body, form = '') => res.status(status).type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><body style="font-family:system-ui,sans-serif;background:#6F4E37;color:#E5E4E2;padding:32px;max-width:560px;margin:auto"><h1>${title}</h1><p>${body}</p>${form}<p><a style="color:#E6E0F0" href="/">Back to AttendEase</a></p>`)
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+    const BAD = ['Link not valid', 'This unsubscribe link is invalid or has expired. You can turn reminders off in Profile after logging in.']
+    // GET only asks for confirmation. Email security scanners open links automatically, so a GET must never change anything.
+    app.get('/api/reminders/unsubscribe', (req, res) => {
+      const token = String(req.query.token || '')
+      if (!readUnsubscribeToken(jwtSecret, token)) return unsubPage(res, 400, ...BAD)
+      res.set('Cache-Control', 'no-store')
+      return unsubPage(res, 200, 'Turn off reminder emails?', 'You will stop getting attendance reminder emails. You can turn them back on any time in Profile.',
+        `<form method="post" action="/api/reminders/unsubscribe"><input type="hidden" name="token" value="${esc(token)}"><button style="font-size:1.1rem;padding:12px 20px;border-radius:999px;border:0;background:#E6E0F0;color:#3E2B1D;font-weight:700;cursor:pointer" type="submit">Yes, turn off reminders</button></form>`)
+    })
+    app.post('/api/reminders/unsubscribe', express.urlencoded({ extended: false, limit: '4kb' }), async (req, res) => {
+      const userId = readUnsubscribeToken(jwtSecret, String(req.body?.token || ''))
+      if (!userId) return unsubPage(res, 400, ...BAD)
       await users.setRemindersEnabled(userId, false)
-      return page('Reminders turned off', 'You will not get any more reminder emails. You can turn them back on in Profile.')
+      return unsubPage(res, 200, 'Reminders turned off', 'You will not get any more reminder emails. You can turn them back on in Profile.')
     })
   }
 
@@ -162,7 +179,7 @@ export function createApp({
   if (distDir && existsSync(distDir)) {
     // Pages that exist only inside the React app. A refresh or bookmark on these must load the app shell,
     // not a 404. Anything NOT listed here and not a real file still gets a true 404.
-    const APP_ROUTES = ['/dashboard', '/attendance', '/attendance/mark', '/attendance/predict', '/attendance/sheet', '/statistics', '/todos', '/profile', '/timetable', '/admin']
+    const APP_ROUTES = ['/dashboard', '/attendance', '/attendance/mark', '/attendance/predict', '/attendance/sheet', '/statistics', '/todos', '/profile', '/timetable', '/admin', '/admin/students', '/admin/attendance', '/admin/emails', '/admin/subjects', '/admin/audit']
     app.get(APP_ROUTES, (_req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(join(distDir, 'index.html')) })
     app.use(
       express.static(distDir, {

@@ -82,3 +82,37 @@ test('mongo subjects/attendance/todos/timetable: ownership, uniqueness, upsert a
     await mongoose.disconnect()
   }
 })
+
+// ---- Reminder retries, audit log, settings, admin search (needs TEST_MONGODB_URI; NOT run in the sandbox) ----
+import { createMongoReminderLogRepo } from '../src/repos/mongoReminderLogRepo.js'
+import { createMongoAuditRepo } from '../src/repos/mongoAuditRepo.js'
+import { createMongoSettingsRepo } from '../src/repos/mongoSettingsRepo.js'
+
+test('mongo reminder logs, audit, settings and admin search', { skip: !uri && 'set TEST_MONGODB_URI to run' }, async () => {
+  await mongoose.connect(uri)
+  const logs = createMongoReminderLogRepo(), audit = createMongoAuditRepo(), settings = createMongoSettingsRepo(), users = createMongoUserRepo()
+  await Promise.all([logs.init(), audit.init(), settings.init(), users.init()])
+  const roll = `X${Date.now()}`
+  const u = await users.create({ name: 'Search Me', rollNumber: roll, college: 'SRGEC', role: 'student', regulation: 'R23', branch: 'CSE', year: 1, semester: 1, passwordHash: 'x' })
+  try {
+    assert.equal(await logs.tryClaim(u.id, '2026-10-26', '17:00'), true)
+    assert.equal(await logs.tryClaim(u.id, '2026-10-26', '17:00'), false)                    // unique index
+    await logs.setResult(u.id, '2026-10-26', '17:00', 'retry', 'timeout', { attempts: 1, nextAttemptAt: new Date(Date.now() - 1000) })
+    const [a, b] = await Promise.all([logs.claimDueRetries(), logs.claimDueRetries()])      // two servers racing
+    assert.equal(a.length + b.length, 1)
+    assert.equal((await logs.page({ userId: u.id })).total, 1)
+    await audit.append({ adminId: u.id, adminRoll: roll, action: 'test.action' })
+    assert.ok((await audit.page({ action: 'test.action' })).rows.length >= 1)
+    await settings.set('remindersPaused', true); assert.equal(await settings.get('remindersPaused'), true)
+    assert.equal((await users.search({ q: roll.toLowerCase() })).total, 1)
+    assert.equal((await users.search({ q: '.*' })).total, 0)
+    await users.setStatus(u.id, 'suspended'); assert.equal((await users.findById(u.id)).status, 'suspended')
+    assert.ok((await users.stats()).suspended >= 1)
+  } finally {
+    await mongoose.connection.collection('reminderlogs').deleteMany({ userId: new mongoose.Types.ObjectId(u.id) })
+    await mongoose.connection.collection('auditlogs').deleteMany({ action: 'test.action' })
+    await mongoose.connection.collection('settings').deleteMany({ key: 'remindersPaused' })
+    await mongoose.connection.collection('users').deleteMany({ rollNumber: roll.toUpperCase() })
+    await mongoose.disconnect()
+  }
+})

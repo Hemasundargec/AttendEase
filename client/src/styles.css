@@ -256,3 +256,31 @@ details.day ul { margin: 8px 0 0; padding-left: 1.2em; }
 td.m-H { background: #ece8f5 !important; }
 .sheet-tiles > .card { margin: 0; align-self: stretch; }
 .sheet-table td { background: #fff; }
+
+/* ---- Admin dashboard ---- */
+.admin-shell { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; align-items: start; }
+.admin-nav { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 12px; background: var(--mocha-deep); border: 1px solid var(--mocha-line); border-radius: 12px; padding: 10px; }
+.admin-nav a { padding: 0.65rem 0.8rem; border-radius: 8px; text-decoration: none; color: var(--platinum); min-height: 44px; display: flex; align-items: center; }
+.admin-nav a.active { background: var(--lavender); color: var(--mocha-deep); font-weight: 700; }
+.admin-main { min-width: 0; }
+.admin-h1 { font-size: clamp(1.5rem, 4vw, 2rem); margin: 0; }
+.admin-h2 { font-size: 1.15rem; margin: 0; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat-card { background: var(--platinum); color: var(--mocha-deep); border-radius: 12px; padding: 14px; }
+.stat-card.warn { background: var(--lavender); outline: 2px solid var(--mocha-deep); }
+.stat-value { font-size: 1.8rem; font-weight: 800; line-height: 1.1; }
+.stat-label { font-size: 0.9rem; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.bars { margin: 0; }
+.bar-row { display: grid; grid-template-columns: minmax(90px, 40%) 1fr 2.5rem; gap: 8px; align-items: center; margin: 8px 0; font-size: 0.9rem; }
+.bar-track { background: #cfc9d8; border-radius: 6px; height: 14px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--mocha); }
+.bar-fill.bad { background: #8a1c1c; }
+.bar-num { text-align: right; font-weight: 700; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.filters .field { flex: 1 1 150px; }
+.pager { justify-content: space-between; align-items: center; }
+@media (max-width: 800px) {
+  .admin-shell { grid-template-columns: minmax(0, 1fr); }
+  .admin-nav { flex-direction: row; overflow-x: auto; position: static; white-space: nowrap; }
+}

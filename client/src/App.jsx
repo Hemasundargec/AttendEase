@@ -7,7 +7,7 @@ import NotFound from './pages/NotFound.jsx'
 import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import Dashboard from './pages/Dashboard.jsx'
-import Admin from './pages/Admin.jsx'
+import AdminApp from './pages/admin/AdminApp.jsx'
 import MarkAttendance from './pages/MarkAttendance.jsx'
 import ShowAttendance from './pages/ShowAttendance.jsx'
 import Predict from './pages/Predict.jsx'
@@ -39,7 +39,7 @@ export default function App() {
           <Route path="profile" element={<Profile />} />
         </Route>
         <Route element={<ProtectedRoute role="admin" />}>
-          <Route path="admin" element={<Admin />} />
+          <Route path="admin/*" element={<AdminApp />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

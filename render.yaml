@@ -14,6 +14,12 @@ services:
         value: production
       - key: MONGODB_URI
         sync: false          # paste your Atlas connection string in the Render dashboard
+      - key: SMTP_USER
+        sync: false          # your Gmail address that sends reminders
+      - key: SMTP_PASS
+        sync: false          # Gmail App Password (16 letters), never your normal password
+      - key: MAIL_FROM
+        sync: false          # e.g. AttendEase <yourname@gmail.com>
       - key: JWT_SECRET
         generateValue: true
       - key: FORM_SECRET
