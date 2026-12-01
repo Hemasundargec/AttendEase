@@ -25,6 +25,10 @@ export function createApp({
   attendance,
   todos,
   timetable,
+  reminderLogs = null,
+  audit = null,
+  settings = null,
+  adminLimit,
   mailer = createMailer(),
   emailLimit,
   now,
@@ -135,9 +139,8 @@ export function createApp({
   })
 
   if (users) {
-    app.use('/api/auth', authRoutes({ users, jwtSecret, isProduction, loginLimit, registerLimit }))
-    if (subjects) app.use('/api/admin', adminRoutes({ users, subjects, jwtSecret }))
-    else app.use('/api/admin', adminRoutes({ users, subjects: null, jwtSecret }))
+    app.use('/api/auth', authRoutes({ users, jwtSecret, isProduction, loginLimit, registerLimit, audit }))
+    app.use('/api/admin', adminRoutes({ users, subjects: subjects || null, jwtSecret, attendance, timetable, logs: reminderLogs, mailer, audit, settings, adminLimit }))
     if (subjects && attendance) app.use('/api/student', studentRoutes({ users, subjects, attendance, todos, timetable, mailer, jwtSecret, now, emailLimit }))
   }
   app.use('/api/meta', metaRoutes())

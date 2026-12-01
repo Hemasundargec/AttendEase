@@ -8,6 +8,7 @@ export const requireAuth = ({ users, jwtSecret }) => async (req, res, next) => {
   const user = await users.findById(payload.sub)
   // tokenVersion changes on password change, which signs out every older session.
   if (!user || user.tokenVersion !== payload.tv) return res.status(401).json({ message: 'Your session has expired. Please log in again.' })
+  if (user.status && user.status !== 'active') return res.status(403).json({ message: 'This account has been disabled. Please contact your administrator.' })
   req.user = user
   next()
 }

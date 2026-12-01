@@ -11,3 +11,7 @@ export const reminderConfig = {
   // 0 = Sunday. No reminders on these days (students can still enter attendance).
   skipWeekdays: [0],
 }
+
+// Temporary failures are retried with exponential backoff: wait baseDelayMinutes, then double each time.
+// With 4 attempts and a 2 minute base the tries are at +0, +2, +4 and +8 minutes. After that the row is marked failed.
+export const retryConfig = { maxAttempts: 4, baseDelayMinutes: 2 }

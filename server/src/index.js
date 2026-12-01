@@ -17,6 +17,10 @@ import { createMongoTimetableRepo } from './repos/mongoTimetableRepo.js'
 import { createMemoryTimetableRepo } from './repos/memoryTimetableRepo.js'
 import { createMongoReminderLogRepo } from './repos/mongoReminderLogRepo.js'
 import { createMemoryReminderLogRepo } from './repos/memoryReminderLogRepo.js'
+import { createMongoAuditRepo } from './repos/mongoAuditRepo.js'
+import { createMemoryAuditRepo } from './repos/memoryAuditRepo.js'
+import { createMongoSettingsRepo } from './repos/mongoSettingsRepo.js'
+import { createMemorySettingsRepo } from './repos/memorySettingsRepo.js'
 import { createMailer } from './mailer.js'
 import { startReminderScheduler } from './reminderService.js'
 
@@ -49,6 +53,8 @@ let attendance
 let todos
 let timetable
 let reminderLogs
+let audit
+let settings
 if (process.env.MONGODB_URI) {
   try {
     storage = await createMongoStorage(process.env.MONGODB_URI)
@@ -59,6 +65,8 @@ if (process.env.MONGODB_URI) {
     todos = createMongoTodoRepo(); await todos.init()
     timetable = createMongoTimetableRepo(); await timetable.init()
     reminderLogs = createMongoReminderLogRepo(); await reminderLogs.init()
+    audit = createMongoAuditRepo(); await audit.init()
+    settings = createMongoSettingsRepo(); await settings.init()
     console.log('Connected to MongoDB.')
   } catch (err) {
     console.error('Could not connect to MongoDB:', err.message)
@@ -76,11 +84,13 @@ if (process.env.MONGODB_URI) {
   todos = createMemoryTodoRepo()
   timetable = createMemoryTimetableRepo()
   reminderLogs = createMemoryReminderLogRepo()
+  audit = createMemoryAuditRepo()
+  settings = createMemorySettingsRepo()
   if (process.env.DEV_PERSIST === 'off') {
     console.warn('Development mode: DEV_PERSIST=off, accounts are kept in memory and are lost when the server restarts.')
   } else {
     const dbFile = join(here, '..', 'data', 'dev-db.json')
-    const n = attachFilePersistence(dbFile, { users, subjects, attendance, todos, timetable, reminderLogs })
+    const n = attachFilePersistence(dbFile, { users, subjects, attendance, todos, timetable, reminderLogs, audit, settings })
     console.warn(`Development mode: accounts and attendance are saved to ${dbFile} (${n} records loaded). Set MONGODB_URI for a real database.`)
   }
   console.warn(`MONGODB_URI not set: development mode, signups are written to ${file}`)
@@ -103,6 +113,9 @@ const app = createApp({
   attendance,
   todos,
   timetable,
+  reminderLogs,
+  audit,
+  settings,
   jwtSecret,
   allowedOrigins: (process.env.ALLOWED_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean),
   formSecret,
@@ -117,6 +130,6 @@ app.listen(port, () => console.log(`AttendEase server listening on port ${port} 
 // Reminders run on the server, so they work with every browser closed. Safe with several server copies:
 // the database lets only one of them claim each student's slot.
 if (process.env.REMINDERS_SCHEDULER !== 'off') {
-  startReminderScheduler({ users, subjects, attendance, timetable, logs: reminderLogs, mailer, jwtSecret, siteUrl: process.env.SITE_URL || '' })
+  startReminderScheduler({ users, subjects, attendance, timetable, logs: reminderLogs, settings, mailer, jwtSecret, siteUrl: process.env.SITE_URL || '' })
   console.log('Reminder scheduler running (checks every minute, India time).')
 }

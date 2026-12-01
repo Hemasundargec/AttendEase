@@ -45,6 +45,7 @@ export function createMongoSubjectRepo() {
       const own = await this.list({ ownerId: u.id, semester })
       return [...shared, ...own].sort((a, b) => a.code.localeCompare(b.code))
     },
+    async countAll() { return Subject.countDocuments() },
     async countOwned(ownerId, semester) { return Subject.countDocuments({ ownerId, semester, active: true }) },
   }
 }

@@ -14,6 +14,7 @@ const userSchema = new mongoose.Schema(
     semester: { type: Number, min: 1, max: 8, required: function () { return this.role === 'student' } },
     passwordHash: { type: String, required: true, select: true },
     tokenVersion: { type: Number, default: 0 },
+    status: { type: String, enum: ['active', 'disabled', 'suspended'], default: 'active' },
     email: { type: String, default: null, lowercase: true, trim: true, maxlength: 254 },
     emailVerified: { type: Boolean, default: false },
     remindersEnabled: { type: Boolean, default: false },
@@ -65,6 +66,32 @@ export function createMongoUserRepo() {
     async removeEmail(id) { return toPlain(await User.findByIdAndUpdate(id, { email: null, emailVerified: false, remindersEnabled: false, pendingEmail: null, codeHash: null, codeExpiresAt: null }, { new: true })) },
     async setRemindersEnabled(id, enabled) { return toPlain(await User.findByIdAndUpdate(id, { remindersEnabled: enabled }, { new: true })) },
     async listReminderRecipients() { return (await User.find({ role: 'student', remindersEnabled: true, emailVerified: true, email: { $ne: null } })).map(toPlain) },
+    async setStatus(id, status) {
+      if (!mongoose.isValidObjectId(id)) return null
+      return toPlain(await User.findByIdAndUpdate(id, { status, $inc: { tokenVersion: 1 } }, { new: true }))
+    },
+    async search(f = {}) {
+      const q = { role: 'student' }
+      const term = String(f.q || '').trim()
+      if (term) { const rx = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); q.$or = [{ name: rx }, { rollNumber: rx }, { email: rx }] }
+      if (f.branch) q.branch = f.branch
+      if (f.year) q.year = f.year
+      if (f.semester) q.semester = f.semester
+      if (f.regulation) q.regulation = f.regulation
+      if (f.status) q.status = f.status === 'active' ? { $in: ['active', null] } : f.status
+      if (f.verified !== undefined) q.emailVerified = f.verified
+      const [total, rows] = await Promise.all([User.countDocuments(q), User.find(q).sort({ rollNumber: 1 }).skip(f.skip || 0).limit(f.limit || 25)])
+      return { total, users: rows.map(toPlain) }
+    },
+    async stats() {
+      const s = { role: 'student' }
+      const c = (extra) => User.countDocuments({ ...s, ...extra })
+      const [total, verified, unverified, active, disabled, suspended, pendingVerifications, remindersOn] = await Promise.all([
+        c({}), c({ emailVerified: true }), c({ emailVerified: { $ne: true } }), c({ status: { $in: ['active', null] } }), c({ status: 'disabled' }), c({ status: 'suspended' }),
+        c({ pendingEmail: { $ne: null }, emailVerified: { $ne: true } }), c({ remindersEnabled: true, emailVerified: true }),
+      ])
+      return { total, verified, unverified, active, disabled, suspended, pendingVerifications, remindersOn }
+    },
     async countStudents() { return User.countDocuments({ role: 'student' }) },
     async countStudentsByBranchAndSemester() {
       const rows = await User.aggregate([

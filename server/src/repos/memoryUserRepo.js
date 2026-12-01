@@ -54,6 +54,32 @@ export function createMemoryUserRepo() {
     },
     async setRemindersEnabled(id, enabled) { const u = users.get(String(id)); if (!u) return null; u.remindersEnabled = enabled; return publicCopy(u) },
     async listReminderRecipients() { return [...users.values()].filter((u) => u.role === 'student' && u.remindersEnabled && u.emailVerified && u.email).map(publicCopy) },
+    // ---- admin: accounts are 'active', 'disabled' or 'suspended'. Anything but active cannot log in.
+    async setStatus(id, status) {
+      const u = users.get(String(id)); if (!u) return null
+      Object.assign(u, { status, tokenVersion: u.tokenVersion + 1, updatedAt: new Date() }) // signs the student out everywhere
+      return publicCopy(u)
+    },
+    async search(f = {}) {
+      const q = String(f.q || '').trim().toLowerCase()
+      const all = [...users.values()].filter((u) => u.role === 'student'
+        && (!q || [u.name, u.rollNumber, u.email].some((x) => String(x || '').toLowerCase().includes(q)))
+        && (!f.branch || u.branch === f.branch) && (!f.year || u.year === f.year) && (!f.semester || u.semester === f.semester)
+        && (!f.regulation || u.regulation === f.regulation)
+        && (!f.status || (u.status || 'active') === f.status)
+        && (f.verified === undefined || Boolean(u.emailVerified) === f.verified))
+        .sort((a, b) => String(a.rollNumber).localeCompare(String(b.rollNumber)))
+      return { total: all.length, users: all.slice(f.skip || 0, (f.skip || 0) + (f.limit || 25)).map(publicCopy) }
+    },
+    async stats() {
+      const s = [...users.values()].filter((u) => u.role === 'student')
+      return {
+        total: s.length, verified: s.filter((u) => u.emailVerified).length, unverified: s.filter((u) => !u.emailVerified).length,
+        active: s.filter((u) => (u.status || 'active') === 'active').length, disabled: s.filter((u) => (u.status || 'active') === 'disabled').length,
+        suspended: s.filter((u) => u.status === 'suspended').length, pendingVerifications: s.filter((u) => u.pendingEmail && !u.emailVerified).length,
+        remindersOn: s.filter((u) => u.remindersEnabled && u.emailVerified).length,
+      }
+    },
     async countStudents() { return [...users.values()].filter((u) => u.role === 'student').length },
     async countStudentsByBranchAndSemester() {
       const counts = new Map()

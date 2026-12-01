@@ -12,7 +12,7 @@ export const publicUser = (u) => ({
   regulation: u.regulation ?? null, branch: u.branch ?? null, year: u.year ?? null, semester: u.semester ?? null,
 })
 
-export function authRoutes({ users, jwtSecret, isProduction, loginLimit, registerLimit }) {
+export function authRoutes({ users, jwtSecret, isProduction, loginLimit, registerLimit, audit = null }) {
   const router = Router()
   const limiter = (opts, message, extra = {}) => rateLimit({ ...opts, standardHeaders: true, legacyHeaders: false, message: { message }, ...extra })
   const rollKey = (req) => String(req.body?.rollNumber ?? '').trim().toUpperCase().slice(0, 40)
@@ -52,7 +52,9 @@ export function authRoutes({ users, jwtSecret, isProduction, loginLimit, registe
     const user = await users.findByRoll(value.college, value.rollNumber)
     if (!user) { await verifyAgainstDummy(value.password); return fail() }
     if (!(await verifyPassword(value.password, user.passwordHash))) return fail()
+    if (user.status && user.status !== 'active') return res.status(403).json({ message: 'This account has been disabled. Please contact your administrator.' })
     setSession(res, user)
+    if (user.role === 'admin' && audit) await audit.append({ adminId: user.id, adminRoll: user.rollNumber, action: 'admin.login', target: '', detail: '' })
     return res.json({ user: publicUser(user) })
   })
 

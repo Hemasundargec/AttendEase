@@ -45,6 +45,7 @@ export function createMemorySubjectRepo() {
       const own = await this.list({ ownerId: u.id, semester })
       return [...shared, ...own].sort((a, b) => a.code.localeCompare(b.code))
     },
+    async countAll() { return subjects.size },
     async countOwned(ownerId, semester) { return (await this.list({ ownerId, semester, active: true })).length },
   }
 }
